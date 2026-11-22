@@ -21,12 +21,22 @@
 > [!WARNING]
 > 本專案資料來自公開資訊（FinMind、證交所、櫃買中心、各投信公告的 ETF 申購買回清單），依財報數據自動計算，可能有延遲或誤差。所有內容僅供參考，**不構成投資建議**。
 
-<!-- 截圖：建議放在 docs/screenshots/ 後取消註解
 <p align="center">
   <img src="docs/screenshots/overview.png" width="49%" alt="已查詢股票總覽">
-  <img src="docs/screenshots/details.png" width="49%" alt="個股詳情">
+  <img src="docs/screenshots/details.png" width="49%" alt="個股詳情：總覽與風險趨勢">
 </p>
--->
+<p align="center">
+  <img src="docs/screenshots/quality.png" width="49%" alt="獲利品質與財務體質：ROE 杜邦分析、F-score、M-score、Z-score">
+  <img src="docs/screenshots/leading.png" width="49%" alt="領先指標與驗證">
+</p>
+<p align="center">
+  <img src="docs/screenshots/industry.png" width="49%" alt="產業關鍵指標與同業比較">
+  <img src="docs/screenshots/prices.png" width="49%" alt="股價走勢與 K 線">
+</p>
+<p align="center">
+  <img src="docs/screenshots/etf.png" width="49%" alt="ETF 透視：基金規模、折溢價與成分股風險">
+  <img src="docs/screenshots/rules.png" width="49%" alt="規則與說明">
+</p>
 
 ---
 
@@ -410,7 +420,7 @@ curl -X POST -H "X-Admin-Key: $ADMIN_KEY" http://127.0.0.1:5000/api/admin/clear-
 
 ### 其他待辦
 
-- [ ] 加入截圖與線上 Demo 連結
+- [ ] 加入線上 Demo 連結
 - [ ] 提供 Supabase 建表 SQL 檔
 - [ ] 後端單元測試（財務指標計算、規則判斷）
 - [ ] 會計師查核意見、更換會計師（目前沒有官方開放資料，觀測站封鎖程式查詢）
