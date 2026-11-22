@@ -613,7 +613,10 @@ function pxSma(bars, n) {
 function pxCreateMainChart() {
   const c = pxThemeColors();
   const el = document.getElementById('px-chart');
-  PX.chart = LightweightCharts.createChart(el, pxChartOptions(c));
+  // 游標不顯示「滑鼠所在的價格」：隱藏水平線與右側價格標籤，改用浮動資料框顯示那一根 K 棒的開高低收（pxUpdateHover）
+  PX.chart = LightweightCharts.createChart(el, pxChartOptions(c, {
+    crosshair: { mode: LightweightCharts.CrosshairMode.Normal, horzLine: { visible: false, labelVisible: false } }
+  }));
   const candle = PX.chart.addCandlestickSeries({
     upColor: c.red, downColor: c.green, borderUpColor: c.red, borderDownColor: c.green, wickUpColor: c.red, wickDownColor: c.green
   });
@@ -624,7 +627,7 @@ function pxCreateMainChart() {
   PX_MA.forEach(n => {
     PX.series[`ma${n}`] = PX.chart.addLineSeries({ color: PX_MA_COLORS[n], lineWidth: 1, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false });
   });
-  PX.chart.subscribeCrosshairMove(param => { pxUpdateLegend(param); pxMarkerHover(param); });
+  PX.chart.subscribeCrosshairMove(param => { pxUpdateLegend(param); pxUpdateHover(param); pxMarkerHover(param); });
   PX.chart.subscribeClick(pxOnChartClick);
 }
 
@@ -924,6 +927,37 @@ function pxUpdateLegend(param) {
     <span>低 <b>${pxFmt(b.low)}</b></span><span>收 <b class="${dir}">${pxFmt(b.close)}</b> <span class="${dir}">${pxPct(chg)}</span></span>
     <span>量 <b>${pxFmt(b.volume, 0)}</b> 張</span>${ma}${PX.prefs.adjusted ? '<span>（還原權息）</span>' : ''}`;
 
+}
+
+// 滑鼠移到某個時間點時，在圖上顯示那一根 K 棒的資料；資料框放在游標的另一側，避免擋住 K 棒
+function pxUpdateHover(param) {
+  const box = document.getElementById('px-hover');
+  if (!box) return;
+  const key = param && param.time !== undefined ? pxTimeKey(param.time) : null;
+  if (!param || !param.point || !key || !PX.barIndex.has(key)) { box.hidden = true; return; }
+  const i = PX.barIndex.get(key);
+  const b = PX.bars[i];
+  const prev = i > 0 ? PX.bars[i - 1].close : null;
+  const chg = prev ? b.close - prev : null;
+  const chgPct = prev ? (b.close / prev - 1) * 100 : null;
+  const amp = prev ? (b.high - b.low) / prev * 100 : null;
+  const dir = pxDir(chgPct);
+  const dateText = b.last !== b.time ? `${b.time.replace(/-/g, '/')}～${b.last.slice(5).replace('-', '/')}` : b.time.replace(/-/g, '/');
+  const row = (label, value, cls = '') => `<div class="px-hover-row"><span>${label}</span><b class="${cls}">${value}</b></div>`;
+  const ma = PX_MA.filter(n => PX.maValues[n] && PX.maValues[n].has(b.time))
+    .map(n => row(`<span style="color:${PX_MA_COLORS[n]}">MA${n}</span>`, pxFmt(PX.maValues[n].get(b.time)))).join('');
+  box.innerHTML = `<div class="px-hover-date">${dateText}</div>
+    ${row('開盤', pxFmt(b.open))}${row('最高', pxFmt(b.high), 'px-up')}${row('最低', pxFmt(b.low), 'px-down')}
+    ${row('收盤', pxFmt(b.close), dir)}
+    ${row('漲跌', chg === null ? '—' : `${chg > 0 ? '+' : ''}${pxFmt(chg)}（${pxPct(chgPct)}）`, dir)}
+    ${row('振幅', amp === null ? '—' : `${amp.toFixed(2)}%`)}
+    ${row('成交量', `${pxFmt(b.volume, 0)} 張`)}${ma}
+    ${PX.prefs.adjusted ? '<div class="px-hover-note">還原權息</div>' : ''}`;
+  box.hidden = false;
+  const wrap = box.parentElement.getBoundingClientRect();
+  const onRight = param.point.x > wrap.width / 2;
+  box.style.left = onRight ? '8px' : '';
+  box.style.right = onRight ? '' : '72px';  // 右側留給價格座標軸
 }
 
 // ================= C. 長期趨勢 =================

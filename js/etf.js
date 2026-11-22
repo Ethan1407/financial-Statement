@@ -694,6 +694,7 @@ async function startPreviewMode(stockId, fromEtfId) {
     // fromEtfId 來自網址參數，會被拼進 HTML 與 onclick，不合格式一律丟棄
     const fromPortfolio = fromEtfId === 'portfolio';
     const fromRec = fromEtfId === 'rec';
+    const fromSearch = fromEtfId === 'search';
     if (!isEtfId(fromEtfId)) fromEtfId = '';
     const banner = document.getElementById('preview-banner');
     const content = document.getElementById('detail-content');
@@ -715,6 +716,8 @@ async function startPreviewMode(stockId, fromEtfId) {
         backLink = `<a href="portfolio.html" style="margin-right:16px;">← 返回投資組合健檢</a>`;
     } else if (fromRec) {
         backLink = `<a href="#" onclick="history.back(); return false;" style="margin-right:16px;">← 返回上一頁</a>`;
+    } else if (fromSearch) {
+        backLink = `<a href="index.html" style="margin-right:16px;">← 返回已查詢股票</a>`;
     }
     
     banner.innerHTML = `
@@ -749,7 +752,7 @@ async function startPreviewMode(stockId, fromEtfId) {
             statusDiv.innerHTML = `
                 <div class="card" style="text-align:center; padding:40px;">
                     <p style="margin-bottom:12px; color:var(--red);">${escapeHtml(error)}</p>
-                    <button class="btn-outline" onclick="startPreviewMode('${stockId}', '${fromEtfId}')">重試</button>
+                    <button class="btn-outline" onclick="startPreviewMode('${stockId}', '${fromSearch ? 'search' : fromEtfId}')">重試</button>
                 </div>`;
             return;
         }
@@ -773,6 +776,52 @@ function addPreviewToPortfolio(stockId) {
         savePortfolio();
     }
     updateDetailSelect();
+    const select = document.getElementById('detail-stock-select');
+    if (select) select.value = stockId;
     document.getElementById('preview-banner').style.display = 'none';
     showToast('✅ 已成功加入自選股', 'success');
+    if (typeof syncMarketRisk === 'function') syncMarketRisk(); // 補上股價規則需要的資料
+}
+
+// --- 詳情頁：ETF 預覽（首頁搜尋到、還沒加入自選股的 ETF） ---
+function showEtfPreviewBanner(etfId) {
+    const banner = document.getElementById('preview-banner');
+    if (!banner) return;
+    banner.style.display = 'block';
+    banner.className = 'card';
+    banner.style.borderTop = '4px solid var(--primary)';
+    banner.style.marginBottom = '16px';
+    banner.innerHTML = `
+       <div class="flex-between" style="flex-wrap:wrap; gap:12px;">
+          <div>
+            <h3 style="margin:0 0 4px 0;">預覽模式</h3>
+            <p style="margin:0; font-size:0.9rem; color:var(--text-light);">這檔 ETF 尚未加入你的自選股</p>
+          </div>
+          <div style="display:flex; align-items:center;">
+            <a href="index.html" style="margin-right:16px;">← 返回已查詢股票</a>
+            <button class="btn-primary" id="etf-preview-add-btn" onclick="addEtfPreviewToPortfolio('${etfId}')" style="min-height:40px;">加入自選股</button>
+          </div>
+       </div>`;
+}
+
+function startEtfPreview(etfId) {
+    document.getElementById('detail-list-view').style.display = 'none';
+    document.getElementById('detail-content').style.display = 'none';
+    document.getElementById('etf-view').style.display = 'block';
+    showEtfPreviewBanner(etfId);
+    renderEtfView(etfId);
+}
+
+async function addEtfPreviewToPortfolio(etfId) {
+    const btn = document.getElementById('etf-preview-add-btn');
+    if (btn) { btn.disabled = true; btn.textContent = '加入中…'; }
+    const ok = await syncEtf(etfId, true); // 存下成分股摘要並加入自選股
+    if (ok) {
+        updateDetailSelect();
+        const select = document.getElementById('detail-stock-select');
+        if (select) select.value = etfId;
+        document.getElementById('preview-banner').style.display = 'none';
+    } else if (btn) {
+        btn.disabled = false; btn.textContent = '加入自選股';
+    }
 }

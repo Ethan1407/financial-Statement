@@ -484,13 +484,15 @@ function formatDateTime(isoStr) {
 }
 
 // 首頁輸入框：支援代號或公司名稱，輸入時列出自動完成清單（js/ui.js）
+// 按「搜尋」先打開這家公司的資料預覽（已在自選股就直接看詳情），確定要追蹤再按「加入自選股」
 let stockInputAc = null;
 document.addEventListener('DOMContentLoaded', () => {
   const input = document.getElementById('stock-input');
   if (!input || typeof attachStockAutocomplete !== 'function') return;
-  stockInputAc = attachStockAutocomplete(input,
-    id => syncStock(id, document.getElementById('add-stock-btn'), true),
-    document.getElementById('stock-input-hint'));
+  stockInputAc = attachStockAutocomplete(input, id => {
+    window.location.href = `details.html?id=${encodeURIComponent(id)}${portfolio.includes(id) ? '' : '&from=search'}`;
+    return true;
+  }, document.getElementById('stock-input-hint'));
 });
 
 async function addStock() {
@@ -821,13 +823,17 @@ function initDetails() {
             const etfView = document.getElementById('etf-view');
             if(etfView) etfView.style.display = 'block';
             if (typeof renderEtfView === 'function') renderEtfView(stockId);
+            if (from === 'search' && !portfolio.includes(stockId) && typeof showEtfPreviewBanner === 'function') showEtfPreviewBanner(stockId);
         } else if (portfolio.includes(stockId)) {
             // 2. 自選股中的一般股票
             document.getElementById('detail-stock-select').value = stockId;
             loadDetailView(stockId);
             switchDetailTab(targetTab);
+        } else if (isEtfId(stockId) && from === 'search') {
+            // 3a. 從首頁搜尋到、還沒加入自選股的 ETF：先預覽
+            if (typeof startEtfPreview === 'function') startEtfPreview(stockId);
         } else if (/^[0-9]{4,6}$/.test(stockId) && (from || stockDatabase[stockId])) {
-            // 3. 預覽模式 (成分股)
+            // 3. 預覽模式 (成分股、首頁搜尋)
             if (typeof startPreviewMode === 'function') startPreviewMode(stockId, from);
         } else {
            // 4. 其他
