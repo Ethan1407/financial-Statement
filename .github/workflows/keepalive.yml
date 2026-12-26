@@ -13,28 +13,38 @@ on:
 jobs:
   ping:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
     env:
       # 可在 Settings → Secrets and variables → Actions → Variables 設定 API_BASE 覆寫
       API_BASE: ${{ vars.API_BASE || 'https://financial-statement-xou2.onrender.com' }}
     steps:
       - name: 呼叫後端健康檢查
         run: |
-          body=""
-          # Render 免費方案閒置後要 30～60 秒才會醒，失敗就多試幾次
-          for i in 1 2 3 4 5; do
-            if body=$(curl -sS --fail --max-time 90 "$API_BASE/api/health"); then
+          # Render 免費方案閒置後要 30～60 秒才會醒，也可能有幾分鐘直接回錯誤碼，
+          # 所以最多重試 10 分鐘，並印出狀態碼與相關標頭，方便判斷失敗原因
+          deadline=$((SECONDS + 600))
+          i=0
+          code=""
+          while true; do
+            i=$((i + 1))
+            : > headers.txt
+            : > body.txt
+            code=$(curl -sS --max-time 90 -D headers.txt -o body.txt -w '%{http_code}' "$API_BASE/api/health") || true
+            if [ "$code" = "200" ]; then
               break
             fi
-            body=""
-            echo "第 $i 次呼叫失敗，30 秒後重試"
+            echo "第 $i 次呼叫失敗（HTTP $code）"
+            grep -iE '^(server|retry-after|x-render-[a-z-]+|cf-ray|cf-mitigated):' headers.txt || true
+            head -c 300 body.txt
+            echo
+            if [ "$SECONDS" -ge "$deadline" ]; then
+              echo "::error::後端持續 10 分鐘沒有正常回應（最後一次 HTTP $code）：$API_BASE"
+              exit 1
+            fi
             sleep 30
           done
+          body=$(cat body.txt)
           echo "$body"
-          if [ -z "$body" ]; then
-            echo "::error::後端沒有回應：$API_BASE"
-            exit 1
-          fi
           if ! echo "$body" | grep -q '"supabase_connected":true'; then
             echo "::error::後端有回應，但 Supabase 沒有連上（可能已被暫停，請到 Supabase 後台按 Restore）"
             exit 1
